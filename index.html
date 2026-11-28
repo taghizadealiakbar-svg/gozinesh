@@ -328,7 +328,7 @@ function AN(t,id){
 var STAND=typeof claude==='undefined';
 function DLF(n,t){var b=(t instanceof Blob)?t:new Blob([t],{type:n.slice(-3)==='txt'?'text/plain;charset=utf-8':'text/html;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 var faiTxt='',faiB='';
-function FAI(){if(STAND)return '';return '<div class="grp"><div class="v"><div class="q">بررسی نهایی با هوش مصنوعی</div><div class="bar" style="margin:8px 0 0"><button class="btn" id="faib" onclick="aiFinal()">بررسی پاسخ‌ها و نمره‌ها</button><button class="ghost" onclick="useB12()">درج پیشنهاد در بند ۱۲</button></div><div id="faio" style="white-space:pre-wrap;margin-top:10px;font-size:.92rem">'+esc(faiTxt)+'</div><p class="sub" style="font-size:.78rem;margin:8px 0 0">کمکی است و تصمیم نهایی با هیأت است. نام، نشانی و شماره تماس داوطلب فرستاده نمی‌شود.</p></div></div>'}
+function FAI(){if(STAND)return '<div class="grp"><div class="v"><div class="q">بررسی با هوش مصنوعی (رایگان)</div><button class="btn" onclick="copyPrompt()" style="margin-top:8px">کپی دستور برای هوش مصنوعی</button><p class="sub" style="font-size:.78rem;margin:8px 0 0">متن را در هر برنامهٔ هوش مصنوعی روی گوشی (Claude، ChatGPT، DeepSeek، Gemini) جایگذاری کنید. نام و نشانی داوطلب در متن نیست.</p></div></div>';return '<div class="grp"><div class="v"><div class="q">بررسی نهایی با هوش مصنوعی</div><div class="bar" style="margin:8px 0 0"><button class="btn" id="faib" onclick="aiFinal()">بررسی پاسخ‌ها و نمره‌ها</button><button class="ghost" onclick="useB12()">درج پیشنهاد در بند ۱۲</button></div><div id="faio" style="white-space:pre-wrap;margin-top:10px;font-size:.92rem">'+esc(faiTxt)+'</div><p class="sub" style="font-size:.78rem;margin:8px 0 0">کمکی است و تصمیم نهایی با هیأت است. نام، نشانی و شماره تماس داوطلب فرستاده نمی‌شود.</p></div></div>'}
 async function aiFinal(){
   var o=document.getElementById('faio'),b=document.getElementById('faib'),sm=null;
   try{if(typeof claude!=='undefined')sm=await claude.use('sample')}catch(e){}
@@ -466,7 +466,49 @@ function srStart(btn,ta,commit){
 }
 function SET(id,v){if(/^c\d+$/.test(id))fm.cq[+id.slice(1)][1]=v;else if(/^q\d+$/.test(id))fm.cq[+id.slice(1)][0]=v;else ans[id]=v;SV()}
 var srOn=false,srBase='';
+var srErr=0,srInt='';
+function srCommit(id,ta){if(srInt&&!(' '+srBase).endsWith(' '+srInt)){srBase=(srBase?srBase+' ':'')+srInt;ta.value=srBase;SET(id,srBase)}srInt=''}
 async function mic(id){
+  var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
+  if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  var r=await mic0(id);
+  if(r===undefined)return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.textContent='ضبط صوتی اینجا ممکن نیست؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+  srBase=ta.value;srId=id;srOn=true;srErr=0;srInt='';
+  var lab='🎤 پاسخ صوتی';
+  var go=function(){
+    sr=new SR();sr.lang='fa-IR';sr.continuous=false;sr.interimResults=true;
+    sr.onresult=function(e){
+      srErr=0;var last=e.results[e.results.length-1],t=((last[0]&&last[0].transcript)||'').trim();
+      if(last.isFinal){srInt='';if(t&&!(' '+srBase).endsWith(' '+t))srBase=(srBase?srBase+' ':'')+t;ta.value=srBase;SET(id,srBase)}
+      else{srInt=t;ta.value=srBase+(srBase&&t?' ':'')+t}
+    };
+    sr.onerror=function(e){
+      var er=e.error;
+      if(er==='not-allowed'||er==='service-not-allowed'||er==='language-not-supported'){srOn=false;srCommit(id,ta);btn.textContent='خطای میکروفون ('+er+')؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+      srErr++;
+      if(srErr>8){srOn=false;srCommit(id,ta);btn.textContent='خطای اتصال میکروفون ('+er+')؛ متن ثبت‌شده می‌ماند. دوباره بزنید یا از کیبورد استفاده کنید';ta.focus()}
+    };
+    sr.onend=function(){
+      srCommit(id,ta);
+      if(srOn){setTimeout(function(){if(!srOn)return;try{go()}catch(e){srOn=false;btn.textContent=lab}},srErr?700:250)}
+      else if(btn.textContent.indexOf('خطا')<0)btn.textContent=lab;
+    };
+    sr.start();
+  };
+  btn.textContent='⏹ توقف';
+  try{go()}catch(e){srOn=false;btn.textContent='میکروفون روشن نشد؛ از کیبورد استفاده کنید';ta.focus()}
+}
+function copyPrompt(){
+  var m=document.getElementById('fmsg');
+  var L=R.map(function(r,i){var v=sc[i],k=PT.indexOf(v);return (i+1)+'. '+r[0]+': '+(k<0?'انتخاب نشده':r[k+1]+' ('+v+')')}).join('\n');
+  var A=QA().slice(1).filter(function(x){return x[1]}).map(function(x){return 'س: '+x[0]+' | ج: '+x[1]}).join('\n');
+  var p='تو دستیار یک مصاحبه‌کنندهٔ گزینش هستی. نمره‌ها (هر محور ۱۰، ۷ یا ۴):\n'+L+'\nمجموع امتیاز (با اختصاصی): '+tt()+'\n\nپاسخ‌های ثبت‌شده:\n'+(A||'—')+'\n\nفقط بر پایهٔ همین داده‌ها، بی‌طرفانه و بدون حدس، به فارسی بنویس: ۱) گزارش کوتاه (حداکثر ۱۸۰ کلمه): هماهنگی پاسخ‌ها با نمره‌ها، موارد ناقص، سه سؤال تکمیلی. ۲) ۲ تا ۴ جمله استدلال برای «نظر پیشنهادی مصاحبه‌گر» بدون حکم قطعی «واجد/غیرواجد». ۳) ۱ تا ۳ جمله برای بند ۱۲ فرم (موارد مبهم و پیشنهاد پیگیری). از عبارت‌های ارزشی مثل خوب، متوسط و ضعیف خودداری کن.';
+  fb(m,p);
+}
+async function micPrev(id){
   var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
   if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
   try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
