@@ -468,7 +468,89 @@ function SET(id,v){if(/^c\d+$/.test(id))fm.cq[+id.slice(1)][1]=v;else if(/^q\d+$
 var srOn=false,srBase='';
 var srErr=0,srInt='';
 function srCommit(id,ta){if(srInt&&!(' '+srBase).endsWith(' '+srInt)){srBase=(srBase?srBase+' ':'')+srInt;ta.value=srBase;SET(id,srBase)}srInt=''}
+var srFin='';
+function srFlush(id,ta){var add=srFin||srInt;if(add&&!(' '+srBase).endsWith(' '+add)){srBase=(srBase?srBase+' ':'')+add;ta.value=srBase;SET(id,srBase)}srFin='';srInt=''}
 async function mic(id){
+  var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
+  if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  var r=await mic0(id);
+  if(r===undefined)return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.textContent='ضبط صوتی اینجا ممکن نیست؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+  srId=id;srOn=true;srErr=0;
+  var lab='🎤 پاسخ صوتی';
+  var go=function(){
+    var base=ta.value;
+    sr=new SR();sr.lang='fa-IR';sr.continuous=true;sr.interimResults=true;
+    sr.onresult=function(e){
+      srErr=0;var acc='';
+      for(var i=0;i<e.results.length;i++){
+        var t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
+        if(!acc)acc=t;else if(t.indexOf(acc)===0)acc=t;else if(acc.slice(-t.length)!==t)acc+=' '+t;
+      }
+      var v=base+(base&&acc?' ':'')+acc;ta.value=v;SET(id,v);
+    };
+    sr.onerror=function(e){
+      var er=e.error;
+      if(er==='not-allowed'||er==='service-not-allowed'||er==='language-not-supported'){srOn=false;btn.textContent='خطای میکروفون ('+er+')؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+      if(er==='no-speech'||er==='aborted')return;
+      srErr++;
+      if(srErr>8){srOn=false;btn.textContent='خطای اتصال میکروفون ('+er+')؛ متن ثبت‌شده می‌ماند. دوباره بزنید یا از کیبورد استفاده کنید';ta.focus()}
+    };
+    sr.onend=function(){
+      if(srOn){setTimeout(function(){if(!srOn)return;try{go()}catch(e){srOn=false;btn.textContent=lab}},srErr?700:300)}
+      else if(btn.textContent.indexOf('خطا')<0)btn.textContent=lab;
+    };
+    sr.start();
+  };
+  btn.textContent='⏹ توقف';
+  try{go()}catch(e){srOn=false;btn.textContent='میکروفون روشن نشد؛ از کیبورد استفاده کنید';ta.focus()}
+}
+async function micPrev2(id){
+  var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
+  if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  var r=await mic0(id);
+  if(r===undefined)return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.textContent='ضبط صوتی اینجا ممکن نیست؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+  srBase=ta.value;srId=id;srOn=true;srErr=0;srInt='';srFin='';
+  var lab='🎤 پاسخ صوتی';
+  var go=function(){
+    sr=new SR();sr.lang='fa-IR';sr.continuous=true;sr.interimResults=true;
+    sr.onresult=function(e){
+      srErr=0;var fin='',intr='';
+      for(var i=0;i<e.results.length;i++){
+        var t=((e.results[i][0]&&e.results[i][0].transcript)||'').trim();if(!t)continue;
+        if(e.results[i].isFinal){
+          if(fin&&t.indexOf(fin)===0)fin=t;
+          else if(fin&&(' '+fin).endsWith(' '+t)){}
+          else fin=fin?fin+' '+t:t;
+        }else intr=t;
+      }
+      srFin=fin;srInt=intr;
+      var sp=srBase?' ':'';
+      ta.value=srBase+((fin||intr)?sp:'')+fin+(fin&&intr?' ':'')+intr;
+      if(fin)SET(id,srBase+sp+fin);
+    };
+    sr.onerror=function(e){
+      var er=e.error;
+      if(er==='not-allowed'||er==='service-not-allowed'||er==='language-not-supported'){srOn=false;srFlush(id,ta);btn.textContent='خطای میکروفون ('+er+')؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+      srErr++;
+      if(srErr>8){srOn=false;srFlush(id,ta);btn.textContent='خطای اتصال ('+er+')؛ متن ثبت‌شده می‌ماند. دوباره بزنید یا از کیبورد استفاده کنید';ta.focus()}
+    };
+    sr.onend=function(){
+      srFlush(id,ta);
+      if(srOn){setTimeout(function(){if(!srOn)return;try{go()}catch(e){srOn=false;btn.textContent=lab}},srErr?700:120)}
+      else if(btn.textContent.indexOf('خطا')<0)btn.textContent=lab;
+    };
+    sr.start();
+  };
+  btn.textContent='⏹ توقف';
+  try{go()}catch(e){srOn=false;btn.textContent='میکروفون روشن نشد؛ از کیبورد استفاده کنید';ta.focus()}
+}
+async function micV3(id){
   var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
   if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
   try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
