@@ -133,7 +133,7 @@ function pick(i,v){sc[i]=v;SV();var y=window.scrollY;score();window.scrollTo(0,y
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 var dc=null,dcId=null,dcTa=null,dcBase='',dcInit=0;
 var sr=null,srId=null;
-async function mic(id){
+async function micOld(id){
   var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
   if(sr&&srId){var s2=srId===id;try{sr.stop()}catch(e){}if(s2)return}
   try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
@@ -155,7 +155,7 @@ async function mic0(id){
   if(!dc){btn.textContent='ضبط صوتی اینجا نیست؛ از میکروفون کیبورد استفاده کنید';return false}
   if(!dcInit){dcInit=1;
     dc.onPartial(function(x){if(dcTa)dcTa.value=dcBase+(dcBase?' ':'')+x.text});
-    dc.onFinal(function(x){if(dcTa){dcBase+=(dcBase?' ':'')+x.text;dcTa.value=dcBase;ans[dcId]=dcBase;SV()}});
+    dc.onFinal(function(x){if(dcTa){dcBase+=(dcBase?' ':'')+x.text;dcTa.value=dcBase;SET(dcId,dcBase)}});
     dc.onState(function(s){var b=document.getElementById('m'+dcId);if(b)b.textContent=s.state==='listening'?'⏹ توقف':'🎤 پاسخ صوتی';if(s.state!=='listening')dcId=null});
   }
   dcTa=ta;dcId=id;dcBase=ta.value;
@@ -397,9 +397,20 @@ async function printAll(){
 function copyData(){var m=document.getElementById('fmsg');fb(m,JSON.stringify({fm:fm,ans:ans,sc:sc,ex:ex,done:done}));}
 function addQ(){
   var cq=fm.cq=fm.cq||[];
+  var h='<div class="bar"><button class="ghost" onclick="home()">بازگشت</button><button class="btn" onclick="cqAdd()">➕ افزودن سؤال</button></div><h1>سؤال‌های اضافهٔ مصاحبه‌گر</h1><p class="sub">سؤالی که خودتان می‌پرسید را به‌همراه پاسخ بنویسید (یا با «🎤» بگویید). در فرم مصاحبه، بعد از سؤال‌های آماده چاپ می‌شود.</p>';
+  if(!cq.length)h+='<p class="sub">هنوز سؤالی اضافه نشده است.</p>';
+  cq.forEach(function(c,i){h+='<div class="grp"><div class="v"><div class="q">سؤال '+fa(i+1)+'</div>'
+    +'<textarea id="aq'+i+'" data-i="'+i+'" data-f="0" rows="2" oninput="cqSet(this)" style="'+IS+'" placeholder="متن سؤال">'+esc(c[0]||'')+'</textarea>'
+    +'<button class="ghost" id="mq'+i+'" onclick="mic(\'q'+i+'\')" style="margin:6px 0">🎤 سؤال صوتی</button>'
+    +'<textarea id="ac'+i+'" data-i="'+i+'" data-f="1" rows="3" oninput="cqSet(this)" style="'+IS+'" placeholder="پاسخ (برای «صحیح جواب داده شد» بنویس ص و فاصله بزن)">'+esc(c[1]||'')+'</textarea>'
+    +'<div class="acts" style="margin-top:6px"><button class="ghost" id="mc'+i+'" onclick="mic(\'c'+i+'\')">🎤 پاسخ صوتی</button><button class="ghost" onclick="cqDel('+i+')">حذف</button></div></div></div>'});
+  app.innerHTML=h;window.scrollTo(0,0);
+}
+function addQOld(){
+  var cq=fm.cq=fm.cq||[];
   var h='<div class="bar"><button class="ghost" onclick="home()">بازگشت</button><button class="btn" onclick="cqAdd()">➕ افزودن سؤال</button></div><h1>سؤال‌های اضافهٔ مصاحبه‌گر</h1><p class="sub">سؤالی که خودتان می‌پرسید را به‌همراه پاسخ بنویسید. در فرم مصاحبه، بعد از سؤال‌های آماده چاپ می‌شود.</p>';
   if(!cq.length)h+='<p class="sub">هنوز سؤالی اضافه نشده است.</p>';
-  cq.forEach(function(c,i){h+='<div class="grp"><div class="v"><div class="q">سؤال '+fa(i+1)+'</div><textarea data-i="'+i+'" data-f="0" rows="2" oninput="cqSet(this)" style="'+IS+'" placeholder="متن سؤال">'+esc(c[0]||'')+'</textarea><textarea data-i="'+i+'" data-f="1" rows="3" oninput="cqSet(this)" style="'+IS+'" placeholder="پاسخ (برای «صحیح جواب داده شد» بنویس ص و فاصله بزن)">'+esc(c[1]||'')+'</textarea><button class="ghost" onclick="cqDel('+i+')" style="margin-top:6px">حذف</button></div></div>'});
+  cq.forEach(function(c,i){h+='<div class="grp"><div class="v"><div class="q">سؤال '+fa(i+1)+'</div><textarea data-i="'+i+'" data-f="0" rows="2" oninput="cqSet(this)" style="'+IS+'" placeholder="متن سؤال">'+esc(c[0]||'')+'</textarea><button class="ghost" style="margin:6px 6px 0 0" onclick="micQ('+i+',0,this)">🎤 گفتن سؤال</button><textarea data-i="'+i+'" data-f="1" rows="3" oninput="cqSet(this)" style="'+IS+'" placeholder="پاسخ (برای «صحیح جواب داده شد» بنویس ص و فاصله بزن)">'+esc(c[1]||'')+'</textarea><button class="ghost" style="margin:6px 6px 0 0" onclick="micQ('+i+',1,this)">🎤 گفتن پاسخ</button><button class="ghost" onclick="cqDel('+i+')" style="margin-top:6px">حذف</button></div></div>'});
   app.innerHTML=h;window.scrollTo(0,0);
 }
 function cqAdd(){(fm.cq=fm.cq||[]).push(['','']);SV();addQ();var t=document.querySelectorAll('textarea[data-f="0"]');if(t.length){t[t.length-1].focus();t[t.length-1].scrollIntoView({block:'center'})}}
@@ -431,6 +442,65 @@ async function aiSumRun(){
   b.disabled=true;t.textContent='در حال بررسی...';
   try{sumR=await sm.json(p);t.textContent='انجام شد.';sumShow()}catch(e){t.textContent='خطا در جمع‌بندی؛ دوباره تلاش کنید.'}
   b.disabled=false;
+}
+var srObj=null,srOn=false,srTa=null,srLast='';
+function srStop(){srOn=false;try{if(srObj)srObj.stop()}catch(e){}}
+function srStart(btn,ta,commit){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.textContent='ضبط صوتی در این مرورگر ممکن نیست؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+  if(srOn)srStop();
+  var lab=btn.getAttribute('data-l')||btn.textContent;btn.setAttribute('data-l',lab);
+  var base=ta.value;srOn=true;srTa=ta;srLast='';btn.textContent='⏹ توقف';
+  function run(){
+    var r=new SR();srObj=r;r.lang='fa-IR';r.continuous=false;r.interimResults=true;
+    r.onresult=function(e){
+      var res=e.results[e.results.length-1],t=(res[0].transcript||'').trim();
+      if(res.isFinal){if(t&&t!==srLast){base+=(base&&!/\s$/.test(base)?' ':'')+t;srLast=t;commit(base)}ta.value=base}
+      else ta.value=base+(base&&t?' ':'')+t;
+    };
+    r.onerror=function(e){if(e.error==='no-speech'||e.error==='aborted')return;srOn=false;btn.textContent='خطای میکروفون ('+e.error+')؛ از میکروفون کیبورد استفاده کنید';ta.focus()};
+    r.onend=function(){if(srOn){setTimeout(function(){if(srOn){try{run()}catch(e){srOn=false;btn.textContent=lab}}},150)}else if(btn.textContent.indexOf('⏹')>=0){btn.textContent=lab}};
+    try{r.start()}catch(e){srOn=false;btn.textContent='میکروفون روشن نشد؛ از کیبورد استفاده کنید'}
+  }
+  run();
+}
+function SET(id,v){if(/^c\d+$/.test(id))fm.cq[+id.slice(1)][1]=v;else if(/^q\d+$/.test(id))fm.cq[+id.slice(1)][0]=v;else ans[id]=v;SV()}
+var srOn=false,srBase='';
+async function mic(id){
+  var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
+  if(srOn){var same=srId===id;srOn=false;try{sr.stop()}catch(e){}if(same)return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  var r=await mic0(id);
+  if(r===undefined)return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.textContent='ضبط صوتی اینجا ممکن نیست؛ از میکروفون کیبورد استفاده کنید';ta.focus();return}
+  srBase=ta.value;srId=id;srOn=true;
+  var go=function(){
+    sr=new SR();sr.lang='fa-IR';sr.continuous=false;sr.interimResults=true;
+    sr.onresult=function(e){
+      var last=e.results[e.results.length-1],t=((last[0]&&last[0].transcript)||'').trim();
+      if(last.isFinal){if(t&&!(' '+srBase).endsWith(' '+t))srBase=(srBase?srBase+' ':'')+t;ta.value=srBase;SET(id,srBase)}
+      else ta.value=srBase+(srBase&&t?' ':'')+t;
+    };
+    sr.onerror=function(e){if(e.error==='no-speech'||e.error==='aborted')return;srOn=false;btn.textContent=(window.isSecureContext===false?'صفحه امن نیست؛ ':'')+'خطای میکروفون ('+e.error+')؛ از میکروفون کیبورد استفاده کنید';ta.focus()};
+    sr.onend=function(){if(srOn){setTimeout(function(){try{go()}catch(e){srOn=false;btn.textContent='🎤 پاسخ صوتی'}},150)}else if(btn.textContent.indexOf('خطا')<0)btn.textContent='🎤 پاسخ صوتی'};
+    sr.start();
+  };
+  btn.textContent='⏹ توقف';
+  try{go()}catch(e){srOn=false;btn.textContent='میکروفون روشن نشد؛ از کیبورد استفاده کنید';ta.focus()}
+}
+async function micOld(id){
+  var btn=document.getElementById('m'+id),ta=document.getElementById('a'+id);
+  if(srOn&&srTa===ta){srStop();return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  if(typeof claude!=='undefined'){var r=await mic0(id);if(r===undefined)return}
+  srStart(btn,ta,function(v){ans[id]=v;SV()});
+}
+function micQ(i,f,btn){
+  var ta=document.querySelector('textarea[data-i="'+i+'"][data-f="'+f+'"]');
+  if(srOn&&srTa===ta){srStop();return}
+  try{var fp=document.featurePolicy||document.permissionsPolicy;if(fp&&!fp.allowsFeature('microphone')){btn.textContent='🎤 میکروفون کیبورد را بزنید';ta.focus();return}}catch(e){}
+  srStart(btn,ta,function(v){fm.cq[i][f]=v;SV()});
 }
 function rev(id){document.getElementById("v"+id).classList.toggle("show")}
 function dn(id){done[id]=!done[id];SV();document.getElementById("v"+id).classList.toggle("done")}
